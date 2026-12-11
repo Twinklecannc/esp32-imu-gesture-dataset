@@ -5,7 +5,6 @@ from pathlib import Path
 
 import numpy as np
 
-
 # =========================
 # 路径与配置
 # =========================
@@ -71,10 +70,10 @@ REQUIRED_COLUMNS = [
     *FEATURE_COLUMNS,
 ]
 
-
 # =========================
 # 加载原始数据
 # =========================
+
 
 def load_raw_trials():
     """读取所有 CSV 文件，并按照 Trial 对采样数据进行分组。"""
@@ -84,9 +83,7 @@ def load_raw_trials():
     csv_files = sorted(RAW_DIR.glob("session_*/*.csv"))
 
     if len(csv_files) != 25:
-        raise ValueError(
-            f"预期存在 25 个 CSV 文件，实际找到 {len(csv_files)} 个。"
-        )
+        raise ValueError(f"预期存在 25 个 CSV 文件，实际找到 {len(csv_files)} 个。")
 
     for csv_path in csv_files:
 
@@ -94,45 +91,32 @@ def load_raw_trials():
         label_name = csv_path.stem.lower()
 
         try:
-            expected_session = int(
-                session_name.split("_")[1]
-            )
+            expected_session = int(session_name.split("_")[1])
         except (IndexError, ValueError):
-            raise ValueError(
-                f"无法识别 Session 目录名称：{session_name}"
-            )
+            raise ValueError(f"无法识别 Session 目录名称：{session_name}")
 
         if label_name not in LABELS:
-            raise ValueError(
-                f"未知的手势类别：{label_name}"
-            )
+            raise ValueError(f"未知的手势类别：{label_name}")
 
         expected_label = LABELS[label_name]
 
         with open(
-            csv_path,
-            "r",
-            newline="",
-            encoding="utf-8-sig",
+                csv_path,
+                "r",
+                newline="",
+                encoding="utf-8-sig",
         ) as file:
 
             reader = csv.DictReader(file)
 
             if not reader.fieldnames:
-                raise ValueError(
-                    f"CSV 文件缺少表头：{csv_path}"
-                )
+                raise ValueError(f"CSV 文件缺少表头：{csv_path}")
 
-            missing_columns = (
-                set(REQUIRED_COLUMNS)
-                - set(reader.fieldnames)
-            )
+            missing_columns = (set(REQUIRED_COLUMNS) - set(reader.fieldnames))
 
             if missing_columns:
-                raise ValueError(
-                    f"CSV 文件 {csv_path} 缺少字段："
-                    f"{sorted(missing_columns)}"
-                )
+                raise ValueError(f"CSV 文件 {csv_path} 缺少字段："
+                                 f"{sorted(missing_columns)}")
 
             for row in reader:
 
@@ -141,47 +125,30 @@ def load_raw_trials():
                 label = int(row["label"])
 
                 if session_id != expected_session:
-                    raise ValueError(
-                        f"CSV 文件中的 Session 编号与目录不一致：{csv_path}"
-                    )
+                    raise ValueError(f"CSV 文件中的 Session 编号与目录不一致：{csv_path}")
 
                 if label != expected_label:
-                    raise ValueError(
-                        f"CSV 文件中的 Label 与文件名不一致：{csv_path}"
-                    )
+                    raise ValueError(f"CSV 文件中的 Label 与文件名不一致：{csv_path}")
 
                 if trial_id < 1 or trial_id > TRIALS_PER_SESSION:
-                    raise ValueError(
-                        f"Trial 编号超出有效范围：{trial_id}，文件：{csv_path}"
-                    )
+                    raise ValueError(f"Trial 编号超出有效范围：{trial_id}，文件：{csv_path}")
 
                 timestamp = int(row["timestamp_us"])
 
-                features = [
-                    float(row[column])
-                    for column in FEATURE_COLUMNS
-                ]
+                features = [float(row[column]) for column in FEATURE_COLUMNS]
 
                 sample = {
                     "timestamp_us": timestamp,
                     "features": features,
                 }
 
-                trials[
-                    (session_id, label, trial_id)
-                ].append(sample)
+                trials[(session_id, label, trial_id)].append(sample)
 
-    expected_trial_count = (
-        len(SESSION_IDS)
-        * len(LABELS)
-        * TRIALS_PER_SESSION
-    )
+    expected_trial_count = (len(SESSION_IDS) * len(LABELS) * TRIALS_PER_SESSION)
 
     if len(trials) != expected_trial_count:
-        raise ValueError(
-            f"预期存在 {expected_trial_count} 个 Trial，"
-            f"实际找到 {len(trials)} 个。"
-        )
+        raise ValueError(f"预期存在 {expected_trial_count} 个 Trial，"
+                         f"实际找到 {len(trials)} 个。")
 
     return trials
 
@@ -189,6 +156,7 @@ def load_raw_trials():
 # =========================
 # 对单个 Trial 进行重采样
 # =========================
+
 
 def resample_trial(samples):
     """根据时间戳对单个 Trial 进行插值，使采样点数量统一。"""
@@ -210,21 +178,15 @@ def resample_trial(samples):
     )
 
     if len(samples) < 2:
-        raise ValueError(
-            "单个 Trial 至少需要包含两个采样点。"
-        )
+        raise ValueError("单个 Trial 至少需要包含两个采样点。")
 
     # 检查时间戳是否严格递增
     if np.any(np.diff(timestamps) <= 0):
-        raise ValueError(
-            "发现重复或未递增的时间戳。"
-        )
+        raise ValueError("发现重复或未递增的时间戳。")
 
     # 检查 IMU 数据中是否存在 NaN 或 Inf
     if not np.all(np.isfinite(features)):
-        raise ValueError(
-            "IMU 数据中存在 NaN 或 Inf。"
-        )
+        raise ValueError("IMU 数据中存在 NaN 或 Inf。")
 
     # 在原始时间范围内生成固定数量的均匀时间点
     target_timestamps = np.linspace(
@@ -255,6 +217,7 @@ def resample_trial(samples):
 # 构建数据集
 # =========================
 
+
 def build_dataset(trials):
     """将原始 Trial 转换为固定尺寸的模型输入样本。"""
 
@@ -283,6 +246,7 @@ def build_dataset(trials):
 # 按照 Session 划分数据集
 # =========================
 
+
 def split_dataset(X, y, session_ids):
     """按照 Session 将数据划分为训练集、验证集和测试集。"""
 
@@ -304,10 +268,8 @@ def split_dataset(X, y, session_ids):
     return {
         "X_train": X[train_mask],
         "y_train": y[train_mask],
-
         "X_val": X[val_mask],
         "y_val": y[val_mask],
-
         "X_test": X[test_mask],
         "y_test": y[test_mask],
     }
@@ -316,6 +278,7 @@ def split_dataset(X, y, session_ids):
 # =========================
 # Z-score 标准化
 # =========================
+
 
 def normalize_dataset(dataset):
     """使用训练集的统计数据对所有数据集进行标准化。"""
@@ -334,24 +297,18 @@ def normalize_dataset(dataset):
     )
 
     if np.any(std < 1e-8):
-        raise ValueError(
-            "存在标准差为零或接近零的 IMU 通道。"
-        )
+        raise ValueError("存在标准差为零或接近零的 IMU 通道。")
 
     # 使用训练集计算出的均值和标准差处理三个数据集
     for key in [
-        "X_train",
-        "X_val",
-        "X_test",
+            "X_train",
+            "X_val",
+            "X_test",
     ]:
 
-        dataset[key] = (
-            dataset[key] - mean
-        ) / std
+        dataset[key] = (dataset[key] - mean) / std
 
-        dataset[key] = dataset[key].astype(
-            np.float32
-        )
+        dataset[key] = dataset[key].astype(np.float32)
 
     return dataset, mean, std
 
@@ -359,6 +316,7 @@ def normalize_dataset(dataset):
 # =========================
 # 保存处理后的数据集
 # =========================
+
 
 def save_dataset(dataset, mean, std):
     """保存数据集和标准化参数。"""
@@ -386,9 +344,9 @@ def save_dataset(dataset, mean, std):
     }
 
     with open(
-        NORMALIZATION_FILE,
-        "w",
-        encoding="utf-8",
+            NORMALIZATION_FILE,
+            "w",
+            encoding="utf-8",
     ) as file:
 
         json.dump(
@@ -403,6 +361,7 @@ def save_dataset(dataset, mean, std):
 # 打印数据集统计信息
 # =========================
 
+
 def print_summary(dataset):
 
     print("\n========== 数据集统计信息 ==========")
@@ -414,9 +373,9 @@ def print_summary(dataset):
     }
 
     for name in [
-        "train",
-        "val",
-        "test",
+            "train",
+            "val",
+            "test",
     ]:
 
         X = dataset[f"X_{name}"]
@@ -431,15 +390,14 @@ def print_summary(dataset):
         print("各类别样本数量：")
 
         for label_id, class_name in enumerate(CLASS_DISPLAY_NAMES):
-            print(
-                f"  {class_name}："
-                f"{distribution.get(label_id, 0)}"
-            )
+            print(f"  {class_name}："
+                  f"{distribution.get(label_id, 0)}")
 
 
 # =========================
 # 主函数
 # =========================
+
 
 def main():
 
@@ -465,9 +423,7 @@ def main():
 
     print("\n正在进行 Z-score 标准化...")
 
-    dataset, mean, std = normalize_dataset(
-        dataset
-    )
+    dataset, mean, std = normalize_dataset(dataset)
 
     print("\n正在保存处理后的数据集...")
 
@@ -482,11 +438,9 @@ def main():
     print("\n========== 标准化参数 ==========")
 
     for index, column in enumerate(FEATURE_COLUMNS):
-        print(
-            f"{column}："
-            f"均值={mean[index]:.6f}，"
-            f"标准差={std[index]:.6f}"
-        )
+        print(f"{column}："
+              f"均值={mean[index]:.6f}，"
+              f"标准差={std[index]:.6f}")
 
     print("\n========== 输出文件 ==========")
     print(f"数据集文件：{OUTPUT_FILE}")
